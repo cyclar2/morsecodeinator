@@ -3,7 +3,7 @@ from threading import Thread
 from time import sleep
 from typing import ClassVar, Final, Protocol
 
-from flask import Flask, abort, flash, render_template, request
+from flask import Flask, abort, render_template, request
 from gpiozero import LED
 from waitress import serve
 
