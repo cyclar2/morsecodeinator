@@ -1,7 +1,11 @@
+import os
+from threading import Thread
 from time import sleep
 from typing import ClassVar, Final, Protocol
 
+from flask import Flask, abort, flash, render_template, request
 from gpiozero import LED
+from waitress import serve
 
 
 class Morse:
@@ -244,6 +248,8 @@ class DebugTransmission(TransmissionSource):
 
 
 class Transmitter:
+    thread: ClassVar[Thread | None] = None
+
     def __init__(self, *transmission_sources: TransmissionSource, duration: int = 100):
         self.transmission_sources = transmission_sources
         self.duration = duration * 0.001
@@ -261,6 +267,9 @@ class Transmitter:
     def transmit(self, message: Morse) -> None:
         gap = False
         was_space = False
+        # FIXME: The comments here suck!
+        #        I bet Claude could do better than me.
+        #        However, I don't like the way LLMs write. They're too wordy.
         for symbol in message:
             match symbol:
                 case Morse.Dot:
@@ -278,23 +287,66 @@ class Transmitter:
                     self._on(self.duration * 3)
                     was_space = False
                 case Morse.Space | Morse.Invalid:
+                    # This shouldn't happen.
                     if was_space:
                         raise RuntimeError("wtf")
+
                     self._off(self.duration * 3)
                     gap = False
                     was_space = True
                 case Morse.Slash:
+                    # This also shouldn't happen.
                     if was_space:
                         raise RuntimeError("wtf")
+
                     self._off(self.duration * 7)
                     gap = False
                     was_space = True
 
 
+def is_raspberry_pi() -> bool:
+    return os.name == "posix" and os.uname()[4][:3] == "arm"
+
+
+def create_app() -> Flask:
+    transmission_sources: list[TransmissionSource] = [DebugTransmission()]
+    if is_raspberry_pi():
+        transmission_sources.append(LEDTransmission(LED(17)))
+    else:
+        print("Not running on Raspberry Pi")
+    transmitter = Transmitter(*transmission_sources)
+    def make_it_go(message: str) -> bool:
+        if not Transmitter.thread or not Transmitter.thread.is_alive():
+            def inner(message: str):
+                morse = Morse(message)
+                print(morse)
+                transmitter.transmit(morse)
+            Transmitter.thread = Thread(target=inner, args=(message,))
+            Transmitter.thread.start()
+            return True
+        else:
+            return False
+
+    app = Flask(__name__)
+    app.config.from_mapping(SECRET_KEY="morse")
+
+    @app.route("/")
+    def index() -> str:
+        return render_template("index.html")
+
+    @app.route("/transmit", methods=("POST",))
+    def transmit() -> str:
+        message = request.form["message"]
+        if not message:
+            abort(400, "No message provided")
+        else:
+            if not make_it_go(message):
+                abort(503, "Busy transmitting")
+        return ""
+
+    return app
+
+
 def main() -> None:
-    led = LED(17)
-    transmitter = Transmitter(DebugTransmission(), LEDTransmission(led))
-    input_message = input("Enter a message: ").strip()
-    message = Morse(input_message)
-    print(message)
-    transmitter.transmit(message)
+    app = create_app()
+    serve(app)

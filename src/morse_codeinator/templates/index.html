@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morse Codeinator</title>
+</head>
+<body>
+    <form id="form" action="transmit" method="post">
+        <input type="text" placeholder="Message" name="message" id="message" required>
+        <input type="submit" value="Transmit">
+    </form>
+
+    <script>
+        const form = document.getElementById("form");
+        const message = document.getElementById("message");
+        form.addEventListener("submit", (ev) => {
+            ev.preventDefault();
+            fetch("/transmit", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+                body: new URLSearchParams({ message: message.value })
+            }).then((value) => {
+                console.log(value);
+            }).catch((value) => {
+                console.log(value);
+            });
+        });
+    </script>
+</body>
+</html>
