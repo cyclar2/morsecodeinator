@@ -6,14 +6,90 @@
     <title>Morse Codeinator</title>
 </head>
 <body>
-    <form id="form" action="transmit" method="post">
-        <input type="text" placeholder="Message" name="message" id="message" required>
-        <input type="submit" value="Transmit">
-    </form>
+    <header>
+        
+    </header>
+
+    <nav id="tablist" role="tablist">
+        <button role="tab" aria-selected="true" id="tab-translator" aria-controls="tabpanel-translator" tabindex="0">Translator</button>
+        <button role="tab" aria-selected="false" id="tab-guide" aria-controls="tabpanel-guide" tabindex="0">Guide</button>
+    </nav>
+
+    <main id="tabpanels">
+        <div id="tabpanel-translator" role="tabpanel" tabindex="0" aria-labelledby="tab-translator">
+            <form id="form" action="transmit" method="post">
+                <input type="text" placeholder="Message" name="message" id="message" required>
+                <input type="submit" value="Transmit">
+            </form>
+            <output><pre id="morse-result"></pre></output>
+        </div>
+        <div id="tabpanel-guide" role="tabpanel" tabindex="0" aria-labelledby="tab-guide" hidden>
+            Guide
+        </div>
+    </main>
+
+
 
     <script>
+        "use strict";
+        const tablist = document.getElementById("tablist");
+        const tabs = Array.from(tablist);
+        const tabpanels = document.getElementById("tabpanels");
+        function switchTab(tabel) {
+            for (const el of tablist.children) {
+                const tabp = el.ariaControlsElements[0];
+                if (el === tabel) {
+                    tabp.removeAttribute("hidden");
+                    el.setAttribute("aria-selected", "true");
+                } else {
+                    tabp.setAttribute("hidden", "");
+                    el.setAttribute("aria-selected", "false");
+                }
+            }
+        }
+
+        tablist.addEventListener("keydown", (ev) => {
+            const currentTab = ev.target;
+            const currentIndex = tabs.indexOf(currentTab);
+            if (currentIndex === -1) return;
+            let newIndex = 0;
+
+            switch (ev.key) {
+                case "ArrowRight":
+                case "ArrowLeft":
+                    newIndex = newIndex ? 0 : 1;
+                    break;
+                case "Home":
+                    newIndex = 0;
+                    break;
+                case "End":
+                    newIndex = 1;
+                    break;
+                default:
+                    return;
+            }
+
+            ev.preventDefault();
+            ev.stopPropagation();
+            tabs[newIndex].focus();
+        });
+
+        for (const el of tablist.children) {
+            el.addEventListener("click", (ev) => {
+                switchTab(ev.target);
+            });
+            el.addEventListener("keydown", (ev) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    switchTab(ev.target);
+                }
+            });
+        }
+
         const form = document.getElementById("form");
         const message = document.getElementById("message");
+        const output = document.getElementById("morse-result");
         form.addEventListener("submit", (ev) => {
             ev.preventDefault();
             fetch("/transmit", {
@@ -24,7 +100,17 @@
                 body: new URLSearchParams({ message: message.value })
             }).then((value) => {
                 console.log(value);
+                if (value.status === 503) {
+                    output.innerText = "!!!! BUSY !!!!";
+                } else if (value.status === 400) {
+                    output.innerText = "No text entered!";
+                } else {
+                    value.text().then((s) => {
+                        output.innerText = s;
+                    });
+                }
             }).catch((value) => {
+                console.log("WEH");
                 console.log(value);
             });
         });

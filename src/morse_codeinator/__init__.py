@@ -340,7 +340,9 @@ def create_app() -> Flask:
         if not message:
             abort(400, "No message provided")
         else:
-            if not make_it_go(message):
+            if make_it_go(message):
+                return str(Morse(message))
+            else:
                 abort(503, "Busy transmitting")
         return ""
 
