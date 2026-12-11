@@ -305,7 +305,7 @@ class Transmitter:
 
 
 def is_raspberry_pi() -> bool:
-    return os.name == "posix" and os.uname()[4][:3] == "arm"
+    return os.name == "posix" and os.uname().nodename == "raspberrypi"
 
 
 def create_app() -> Flask:
